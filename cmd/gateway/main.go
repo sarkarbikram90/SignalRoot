@@ -28,6 +28,9 @@ func main() {
 	defer logger.Sync()
 
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		logger.Fatal("invalid configuration", zap.Error(err))
+	}
 	ctx := context.Background()
 
 	database, err := db.New(ctx, cfg, logger)
