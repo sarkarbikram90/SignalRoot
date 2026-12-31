@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -61,11 +62,34 @@ type Config struct {
 
 	// Frontend
 	FrontendURL string
+
+	// Runtime environment (development, staging, production)
+	Env string
+}
+
+// Validate enforces that production deployments do not boot with weak/default secrets.
+func (c *Config) Validate() error {
+	env := strings.ToLower(strings.TrimSpace(c.Env))
+	if env == "" || env == "development" || env == "dev" || env == "local" || env == "test" {
+		return nil
+	}
+	if len(c.JWTSecret) < 32 || strings.HasPrefix(c.JWTSecret, "dev-") {
+		return fmt.Errorf("JWT_SECRET must be explicitly set to a strong secret (>= 32 chars) in %s", c.Env)
+	}
+	if len(c.SessionSecret) < 32 || strings.HasPrefix(c.SessionSecret, "dev-") {
+		return fmt.Errorf("SESSION_SECRET must be explicitly set to a strong secret (>= 32 chars) in %s", c.Env)
+	}
+	if len(c.EncryptionKey) < 32 || strings.HasPrefix(c.EncryptionKey, "dev-") {
+		return fmt.Errorf("ENCRYPTION_KEY must be explicitly set to a strong 32+ byte key in %s", c.Env)
+	}
+	return nil
 }
 
 // Load reads configuration from environment variables with sensible defaults.
 func Load() *Config {
+	env := envOrDefault("APP_ENV", envOrDefault("ENV", "development"))
 	return &Config{
+		Env:         env,
 		GatewayAddr: envOrDefault("GATEWAY_ADDR", ":8080"),
 		APIAddr:     envOrDefault("API_ADDR", ":8081"),
 
